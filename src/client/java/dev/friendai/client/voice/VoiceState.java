@@ -35,6 +35,13 @@ public final class VoiceState {
         current = new Snapshot(kind, message, sinceMillis, null);
     }
 
+    /** Sets the state together with recognized text to display (e.g. SENT transcript snippet in the HUD). */
+    public static void set(Kind kind, UserMessage message, String text) {
+        String capped = text == null ? null : TranscriptText.cap(text, MAX_PARTIAL_CHARS);
+        current = new Snapshot(
+                kind, message, System.currentTimeMillis(), capped == null || capped.isEmpty() ? null : capped);
+    }
+
     /**
      * Replaces the recognition text shown while recording. Stale or blank updates are ignored, and the text is
      * capped by code points so a long decode never grows the HUD without bound.

@@ -725,6 +725,48 @@ public final class CompanionSessions implements AutoCloseable, QueueToolAccess, 
     public String activeModel() {
         return gateways.activeModel();
     }
+
+    /** Fast conversational gateway for parallel non-blocking voice chat replies. */
+    public LlmGateway fastChatGateway(CompanionEntity companion) {
+        CompanionSession session = sessionFor(companion).orElse(null);
+        if (session == null) {
+            return null;
+        }
+        return gateways.chat(session);
+    }
+
+    /** True while this companion's brain is waiting on a heavy work/recovery model reply or active planner call. */
+    public boolean isHeavyTurnInFlight(CompanionEntity companion) {
+        if (companion == null) {
+            return false;
+        }
+        return companion
+                .companionId()
+                .flatMap(this::brainOf)
+                .map(CompanionBrain::isBusyWithHeavyTurn)
+                .orElse(false);
+    }
+
+    /** Speaks and displays one short Russian line directly via this companion's speaker without waiting on the brain. */
+    public void speakDirect(CompanionEntity companion, String text, Audience audience, UUID addressee) {
+        if (companion == null || text == null || text.isBlank() || config == null) {
+            return;
+        }
+        CompanionSpeaker speaker = new CompanionSpeaker(
+                server,
+                companion.ownerUuid(),
+                () -> companion.getName().getString(),
+                () -> config.chat.maxReplyChars,
+                companion::setThinking,
+                companion::getUUID,
+                () -> config.chat.hearingRadius);
+        speaker.say(text, audience == null ? Audience.PRIVATE : audience, addressee);
+    }
+
+    /** Runs a callback back on the server thread safely. */
+    public void executeOnServer(Runnable task) {
+        scheduler.execute(task);
+    }
     /** Test hook: use this gateway instead of the configured one for one owner. */
     public void setGatewayOverride(UUID owner, LlmGateway gateway) {
         session(owner).gatewayOverride(gateway);

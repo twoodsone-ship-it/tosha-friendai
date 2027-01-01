@@ -224,6 +224,7 @@ public final class ServerRuntime implements AutoCloseable {
                 playerSeats.tick(server);
                 activityOffers.expire(this, server.overworld().getGameTime());
                 conversationFocus.tick(this);
+                dev.friendai.server.agent.chat.tosha.ToshaCompanionService.tick(this);
             }
         }
     }

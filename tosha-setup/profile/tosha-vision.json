@@ -1,0 +1,6 @@
+{
+  "enabled": true,
+  "model": "gemini-3.1-flash-lite",
+  "apiKey": "env:GEMINI_API_KEY",
+  "maxSide": 768
+}

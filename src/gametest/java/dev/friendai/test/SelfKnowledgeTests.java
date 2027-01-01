@@ -118,7 +118,9 @@ public class SelfKnowledgeTests {
         CompanionManager manager = CompanionManager.get(server);
         var leader = manager.summon(owner);
         var made = manager.create(owner, "Second");
-        h.assertTrue(made.created(), "the second companion is admitted: " + made.reason().orElse("ok"));
+        h.assertTrue(
+                made.created(),
+                "the second companion is admitted: " + made.reason().orElse("ok"));
         var second = made.body().orElseThrow();
         var log = state.sessions().debug().logOf(owner.getUUID());
         log.add(

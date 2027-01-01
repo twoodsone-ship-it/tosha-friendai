@@ -93,6 +93,14 @@ public final class VoiceRuntime {
      * it releases when the handler disarms, so a phrase change or a disconnect leaves nothing running.
      */
     public static WakeWordHandler.Detector wakeDetector(String phrase) {
+        String cleanPhrase = phrase == null ? "" : phrase.strip();
+        boolean cyrillic = cleanPhrase
+                .codePoints()
+                .anyMatch(cp -> Character.UnicodeScript.of(cp) == Character.UnicodeScript.CYRILLIC);
+        if (cyrillic) {
+            // Re-acquires the local gigaam-v3 recognizer dynamically so settings reloads never leave a closed handle.
+            return new RussianWakeDetector(VoiceRuntime::stt, cleanPhrase);
+        }
         return new SherpaKeywordDetector(
                 WakeModelCatalog.defaultModel(), WAKE_BUNDLES, phrase, worker("friendai-wake-kws"));
     }

@@ -1,0 +1,127 @@
+{
+  "version": 32,
+  "activeProfile": "tosha-smart-work",
+  "profiles": {
+    "tosha-fast-chat": {
+      "provider": "openai_compat",
+      "model": "gemini-3.1-flash-lite",
+      "apiKey": "env:GEMINI_API_KEY",
+      "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+      "temperature": 0.55,
+      "maxTokens": 256,
+      "reasoningEffort": "off"
+    },
+    "tosha-smart-work": {
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "apiKey": "env:OPENROUTER_API_KEY",
+      "baseUrl": null,
+      "temperature": 0.2,
+      "maxTokens": 1024,
+      "reasoningEffort": "off"
+    },
+    "tosha-planner": {
+      "provider": "openrouter",
+      "model": "~deepseek/deepseek-pro-latest",
+      "apiKey": "env:OPENROUTER_API_KEY",
+      "baseUrl": null,
+      "temperature": 0.15,
+      "maxTokens": 4096,
+      "reasoningEffort": "off"
+    },
+    "tosha-gemini-free": {
+      "provider": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "apiKey": "env:GEMINI_API_KEY",
+      "baseUrl": null,
+      "temperature": 0.3,
+      "maxTokens": 1024,
+      "reasoningEffort": "off"
+    },
+    "tosha-flash": {
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "apiKey": "env:OPENROUTER_API_KEY",
+      "baseUrl": null,
+      "temperature": 0.3,
+      "maxTokens": 1024,
+      "reasoningEffort": "off"
+    },
+    "tosha-free": {
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3.5-super-vl:free",
+      "apiKey": "env:OPENROUTER_API_KEY",
+      "baseUrl": null,
+      "temperature": 0.3,
+      "maxTokens": 1024,
+      "reasoningEffort": "off"
+    },
+    "kid-openrouter": {
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4.1-flash-1214",
+      "apiKey": "env:OPENROUTER_API_KEY",
+      "baseUrl": null,
+      "temperature": 0.3,
+      "maxTokens": 1024,
+      "reasoningEffort": "off"
+    }
+  },
+  "companion": {
+    "maxPerOwner": 10,
+    "name": "Тоша",
+    "description": "Ты — Тоша, дружелюбный и шустрый напарник в Minecraft. Отвечай коротко и живо по-русски (1–2 предложения), без технических терминов и JSON. Обычная добыча, факелы и строительство разрешены без лишних вопросов. Никогда не говори «держи», «уже выдал» или «построил», пока реально не вызвал инструмент и не получил его результат. В выживании честно говори, если предмета или материала не хватает. Для домика 5x5 используй встроенный генератор house (flat roof, oak_planks, cobblestone).",
+    "language": "ru",
+    "interactionStyle": "concise",
+    "chunkLoading": {
+      "enabled": true,
+      "radius": 1
+    }
+  },
+  "chat": {
+    "prefix": "@",
+    "respondToName": true,
+    "listenAll": false,
+    "maxReplyChars": 256,
+    "guestsEnabled": false,
+    "hearingRadius": 48,
+    "guestCooldownMs": 5000,
+    "ambientSpeech": false,
+    "localControlIntents": true
+  },
+  "brain": {
+    "maxToolStepsPerTurn": 12,
+    "historyMessages": 16,
+    "requestTimeoutSec": 45,
+    "cooldownMs": 300
+  },
+  "agent": {
+    "toolRouting": true,
+    "initiative": "assistive",
+    "maxReplans": 3,
+    "goalTickSec": 60,
+    "promptBudget": 20000,
+    "planner": "tosha-planner",
+    "chatProfile": "tosha-fast-chat",
+    "plannerRetries": 2,
+    "plannerTimeoutSec": 40,
+    "plannerMode": "auto"
+  },
+  "tasks": {
+    "defaultFollow": true,
+    "mineSearchRadius": 32,
+    "taskTimeoutSec": 300,
+    "placeIntervalTicks": 1,
+    "treeSearchRadius": 32,
+    "fellCollectDrops": true,
+    "mineCollectDrops": true
+  },
+  "pathing": {
+    "allowBreak": true,
+    "allowPlace": true
+  },
+  "logging": {
+    "level": "normal",
+    "digest": true,
+    "retentionDays": 3
+  }
+}

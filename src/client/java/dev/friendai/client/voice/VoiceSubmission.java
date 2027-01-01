@@ -66,6 +66,8 @@ public final class VoiceSubmission {
     private static VoiceOutbox.Entry inFlightEntry;
     private static long inFlightSentAtMillis;
     private static long lastSentMillis;
+    private static volatile String lastSentText;
+    private static volatile boolean visionInFlight;
 
     private VoiceSubmission() {}
 
@@ -163,6 +165,7 @@ public final class VoiceSubmission {
             if (inFlightEntry != null && ended.equals(inFlightEntry.session())) {
                 inFlightRequest = -1;
                 inFlightEntry = null;
+                visionInFlight = false;
             }
             // The server forgets the voice gate for a closed connection, so the next one starts with a clean window.
             lastSentMillis = 0;
@@ -175,6 +178,7 @@ public final class VoiceSubmission {
             OUTBOX.dropAll();
             inFlightRequest = -1;
             inFlightEntry = null;
+            visionInFlight = false;
             lastSentMillis = 0;
         }
     }
@@ -223,6 +227,79 @@ public final class VoiceSubmission {
         var recognition = entry.recognition() == null
                 ? dev.friendai.features.speech.SpeechRecognition.textOnly(entry.text())
                 : entry.recognition();
+        // Voice controls for an active 3D build ghost/base preview act locally without sending a chat turn.
+        try {
+            var previewKind = dev.friendai.features.conversation.ToshaIntents.matchPreviewControl(recognition.text());
+            if (previewKind.isPresent()
+                    && dev.friendai.client.build.BuildGhostController.handleVoice(previewKind.get())) {
+                lastSentText = recognition.text();
+                release(entry, Outcome.SENT, origin);
+                return true;
+            }
+        } catch (RuntimeException | LinkageError ignored) {
+            // Headless unit tests have no client ghost state.
+        }
+        if (dev.friendai.client.vision.ToshaVision.shouldDescribe(recognition.text()) && !visionInFlight) {
+            visionInFlight = true;
+            String original = recognition.text();
+            VoiceState.set(VoiceState.Kind.TRANSCRIBING, null, "Тоша смотрит…");
+            synchronized (LOCK) {
+                inFlightEntry = entry;
+                inFlightRequest = -2;
+            }
+            dev.friendai.client.vision.ToshaVision.describeAsync(original).whenComplete((desc, err) -> {
+                String enriched = original;
+                if (desc != null && desc.isPresent() && !desc.get().isBlank()) {
+                    String candidate = original + " (Тоша видит: " + desc.get() + ")";
+                    if (dev.friendai.features.speech.VoiceTranscript.wireBytes(candidate)
+                            <= dev.friendai.features.speech.VoiceTranscript.MAX_WIRE_BYTES) {
+                        enriched = candidate;
+                    }
+                }
+                final String finalText = enriched;
+                Runnable finish = () -> {
+                    visionInFlight = false;
+                    synchronized (LOCK) {
+                        if (inFlightEntry != entry) {
+                            return;
+                        }
+                        inFlightEntry = null;
+                        inFlightRequest = -1;
+                    }
+                    if (!VoiceRuntime.isCurrentSession(session) || !CompanionRequests.speechSupported(session)) {
+                        release(entry, Outcome.NOT_CONNECTED, origin);
+                        return;
+                    }
+                    dispatchTranscript(
+                            entry,
+                            session,
+                            origin,
+                            new dev.friendai.features.speech.SpeechRecognition(
+                                    finalText, recognition.alternatives(), recognition.confidencePercent()),
+                            original);
+                };
+                try {
+                    net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+                    if (mc != null) {
+                        mc.execute(finish);
+                    } else {
+                        finish.run();
+                    }
+                } catch (RuntimeException | LinkageError ignored) {
+                    finish.run();
+                }
+            });
+            return false;
+        }
+        return dispatchTranscript(entry, session, origin, recognition, recognition.text());
+    }
+
+    private static boolean dispatchTranscript(
+            VoiceOutbox.Entry entry,
+            ClientSessionId session,
+            Origin origin,
+            dev.friendai.features.speech.SpeechRecognition recognition,
+            String displayText) {
         long requestId = CompanionRequests.send(
                 session,
                 new SpeechRequest.Transcript(
@@ -237,6 +314,7 @@ public final class VoiceSubmission {
             inFlightEntry = entry;
             inFlightSentAtMillis = now;
             lastSentMillis = now;
+            lastSentText = displayText;
         }
         logInput(
                 "submission", origin.name(), "sent", requestId, -1L, -1L, Math.max(0L, now - entry.reservedAtMillis()));
@@ -274,7 +352,10 @@ public final class VoiceSubmission {
 
     private static void showAcknowledged(SpeechAcknowledgement.Outcome outcome, Origin origin) {
         switch (outcome) {
-            case ACCEPTED -> show(Outcome.SENT, origin);
+            case ACCEPTED -> {
+                playAckChime();
+                show(Outcome.SENT, origin);
+            }
             case TOO_LONG -> show(Outcome.TOO_LONG, origin);
             case RATE_LIMITED -> showError("friendai.voice.error.rate_limited");
             case NO_COMPANION -> showError("friendai.voice.need_companion");
@@ -289,7 +370,10 @@ public final class VoiceSubmission {
         switch (outcome) {
             case SENT -> {
                 if (origin != Origin.WAKE_WORD) {
-                    set(VoiceState.Kind.SENT, null);
+                    VoiceState.Kind shown = VoiceState.current().kind();
+                    if (shown != VoiceState.Kind.RECORDING && shown != VoiceState.Kind.TRANSCRIBING) {
+                        VoiceState.set(VoiceState.Kind.SENT, null, lastSentText);
+                    }
                 }
             }
             case EMPTY -> {
@@ -344,6 +428,17 @@ public final class VoiceSubmission {
             FriendaiClient.logSpeech(level, event, message, companionId, data);
         } catch (RuntimeException | LinkageError ignored) {
             // Speech timing never breaks recognition or submission, including headless unit fixtures.
+        }
+    }
+
+    private static void playAckChime() {
+        try {
+            net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+            if (mc != null && mc.player != null) {
+                mc.player.playSound(net.minecraft.sounds.SoundEvents.NOTE_BLOCK_CHIME.value(), 0.22f, 1.35f);
+            }
+        } catch (RuntimeException | LinkageError ignored) {
+            // Headless unit tests have no client sound engine.
         }
     }
 }

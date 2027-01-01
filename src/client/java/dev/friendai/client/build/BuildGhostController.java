@@ -85,6 +85,43 @@ public final class BuildGhostController {
         CompanionRequests.send(new BuildRequest.GhostUpdate(sessionId, dx, dz, dy, turnDelta));
     }
 
+    /** Handles short Russian voice replies while a 3D build ghost or base preview is active. */
+    public static boolean handleVoice(dev.friendai.features.conversation.ToshaIntents.Kind kind) {
+        var ghost = BuildGhostState.active();
+        if (ghost.isEmpty()) {
+            return false;
+        }
+        UUID sessionId = ghost.get().sessionId().orElse(null);
+        if (sessionId == null) {
+            return false;
+        }
+        var basePreview = ghost.get().basePreview();
+        if (basePreview.isPresent()) {
+            var preview = basePreview.get();
+            switch (kind) {
+                case PREVIEW_CONFIRM -> CompanionRequests.send(new BuildRequest.BasePreviewConfirm(sessionId));
+                case PREVIEW_NEXT -> {
+                    int next = preview.variantCount() <= 1 ? 0 : (preview.variant() + 1) % preview.variantCount();
+                    CompanionRequests.send(new BuildRequest.BasePreviewVariant(sessionId, next));
+                }
+                case PREVIEW_CANCEL -> CompanionRequests.send(new BuildRequest.BasePreviewCancel(sessionId));
+                default -> {
+                    return false;
+                }
+            }
+            return true;
+        }
+        switch (kind) {
+            case PREVIEW_CONFIRM -> CompanionRequests.send(new BuildRequest.GhostConfirm(sessionId));
+            case PREVIEW_NEXT -> sendUpdate(sessionId, 0, 0, 0, 1);
+            case PREVIEW_CANCEL -> CompanionRequests.send(new BuildRequest.GhostCancel(sessionId));
+            default -> {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private static void drainMovement() {
         for (KeyMapping mapping : new KeyMapping[] {north, south, west, east, raise, lower}) {
             if (mapping != null) while (mapping.consumeClick()) {}

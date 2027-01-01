@@ -97,6 +97,7 @@ public final class CompanionControlScreen extends Screen implements MenuTab.Host
     private final List<FlatButton> stripTabs = new ArrayList<>();
     private List<CompanionStrip.Tab> builtStripTabs = List.of();
     private FlatButton done;
+    private FlatButton quickActions;
     private FlatButton stripCreate;
     private FlatButton stripOverflow;
     private String builtFor = "";
@@ -318,13 +319,21 @@ public final class CompanionControlScreen extends Screen implements MenuTab.Host
         }
         SideNavLayout.Rect window = layout.window();
         done = addRenderableWidget(new FlatButton(
-                window.x() + window.width() / 2 - DONE_WIDTH / 2,
+                window.x() + window.width() / 2 - DONE_WIDTH - 4,
                 height - DONE_HEIGHT - 8,
                 DONE_WIDTH,
                 DONE_HEIGHT,
                 CommonComponents.GUI_DONE,
                 0,
                 this::onClose));
+        quickActions = addRenderableWidget(new FlatButton(
+                window.x() + window.width() / 2 + 4,
+                height - DONE_HEIGHT - 8,
+                DONE_WIDTH + 12,
+                DONE_HEIGHT,
+                Component.literal("Быстрые действия"),
+                Ui.GOOD,
+                () -> minecraft.setScreenAndShow(new ToshaQuickActionsScreen(this))));
     }
 
     /**
@@ -561,6 +570,7 @@ public final class CompanionControlScreen extends Screen implements MenuTab.Host
                 renderable.extractRenderState(g, mouseX, mouseY, partialTick);
                 g.disableScissor();
             } else if (renderable == done
+                    || renderable == quickActions
                     || renderable == stripCreate
                     || renderable == stripOverflow
                     || stripTabs.contains(renderable)) {

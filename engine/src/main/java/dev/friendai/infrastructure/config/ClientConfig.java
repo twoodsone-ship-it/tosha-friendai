@@ -196,13 +196,25 @@ public class ClientConfig {
     }
 
     private static void validateWake(WakeSection wake) {
-        // Only a phrase the shipped bundle can detect is accepted; anything else silently becomes the default.
-        wake.phrase = WakeModelCatalog.defaultModel()
-                .phrase(wake.phrase)
-                .map(phrase -> phrase.text())
-                .orElseGet(() -> WakeModelCatalog.defaultModel().defaultPhrase().text());
+        if (wake.phrase != null && isCyrillicPhrase(wake.phrase)) {
+            String trimmed = wake.phrase.strip();
+            wake.phrase = trimmed.length() > 32 ? trimmed.substring(0, 32) : trimmed;
+        } else {
+            // Only a phrase the shipped bundle can detect is accepted; anything else silently becomes the default.
+            wake.phrase = WakeModelCatalog.defaultModel()
+                    .phrase(wake.phrase)
+                    .map(phrase -> phrase.text())
+                    .orElseGet(() ->
+                            WakeModelCatalog.defaultModel().defaultPhrase().text());
+        }
         // A stored or hand-edited 0 means the field was never set, not the clamping minimum.
         wake.preRollSec = wake.preRollSec <= 0 ? 2 : Math.min(5, wake.preRollSec);
+    }
+
+    private static boolean isCyrillicPhrase(String phrase) {
+        return !phrase.isBlank()
+                && phrase.codePoints()
+                        .anyMatch(cp -> Character.UnicodeScript.of(cp) == Character.UnicodeScript.CYRILLIC);
     }
 
     private static void validateTts(TtsSection tts) {

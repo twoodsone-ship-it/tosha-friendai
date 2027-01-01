@@ -45,6 +45,12 @@ public class FriendaiMod implements ModInitializer {
         ChatRouter.register();
         dev.friendai.server.agent.social.HappeningFeed.register();
         net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+            if (entity instanceof net.minecraft.server.level.ServerPlayer deadPlayer
+                    && deadPlayer.level() instanceof net.minecraft.server.level.ServerLevel deadLevel) {
+                ServerRuntimeRegistry.find(deadLevel.getServer())
+                        .ifPresent(runtime -> dev.friendai.server.agent.chat.tosha.ToshaCompanionService.onOwnerDied(
+                                runtime, deadPlayer));
+            }
             if (!(source.getEntity() instanceof dev.friendai.entity.CompanionEntity companion)) {
                 return;
             }
@@ -77,8 +83,10 @@ public class FriendaiMod implements ModInitializer {
         // Vanilla replaces the ServerPlayer instance on respawn and on the End-portal return while the connection
         // stays; without rebinding, every request and view of that player is rejected for the rest of the session.
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
-            ServerRuntimeRegistry.find(newPlayer.level().getServer())
-                    .ifPresent(runtime -> runtime.onOwnerRespawned(oldPlayer, newPlayer));
+            ServerRuntimeRegistry.find(newPlayer.level().getServer()).ifPresent(runtime -> {
+                runtime.onOwnerRespawned(oldPlayer, newPlayer);
+                dev.friendai.server.agent.chat.tosha.ToshaCompanionService.onOwnerRespawned(runtime, newPlayer);
+            });
         });
         LOGGER.info("Friendai initialized");
     }

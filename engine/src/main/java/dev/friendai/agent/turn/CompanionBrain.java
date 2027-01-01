@@ -212,6 +212,8 @@ public final class CompanionBrain {
     private boolean turnSpeechAllowedWhileQuiet;
     /** True when this turn applied an automatic repair; the owner hears its result through the work, not chatter. */
     private boolean automaticRepairSilent;
+
+    private boolean actionClaimRetried;
     /** True for the single words-only follow-up that lets the model acknowledge a queued plan in its own words. */
     private boolean acknowledgementOnlyTurn;
 
@@ -841,6 +843,13 @@ public final class CompanionBrain {
         if (thinking) return turnPhase;
         if (!detachedPlanners.isEmpty()) return TurnPhase.PLANNING;
         return TurnPhase.IDLE;
+    }
+
+    /** True while this brain is waiting on a heavy work/recovery model reply or an active planner request. */
+    public boolean isBusyWithHeavyTurn() {
+        return thinking
+                && ((turnPhase == TurnPhase.WAITING_REPLY && decision != null && decision.mode() != TurnMode.CHAT)
+                        || !plannerFutures.isEmpty());
     }
 
     /** A turn is pending while a request runs, events wait, or the post-turn cooldown has not elapsed. */
@@ -1601,6 +1610,7 @@ public final class CompanionBrain {
         crewCorrections = 0;
         crewTurnLineSent = false;
         automaticRepairSilent = false;
+        actionClaimRetried = false;
         acknowledgementOnlyTurn = false;
         turnEvent = batch.get(0);
         turnEvents = List.copyOf(batch);
@@ -3142,6 +3152,30 @@ public final class CompanionBrain {
             memory.add(heldAssistant);
         }
         if (calls.isEmpty()) {
+            if (spoken != null
+                    && turnKind == TurnKind.PLAYER
+                    && !socialTurn
+                    && !wordsOnlyTurn()
+                    && ToshaActionClaimGuard.looksLikeFalseActionClaim(turnPlayerTexts, spoken)) {
+                if (!actionClaimRetried && step < settings.get().maxToolSteps()) {
+                    actionClaimRetried = true;
+                    if (heldAssistant != null) {
+                        memory.amendText(heldAssistant, ReplyGuard.SILENT);
+                    }
+                    visibleGroups.add(ToolGroup.INVENTORY);
+                    visibleGroups.add(ToolGroup.CONTROL);
+                    visibleGroups.add(ToolGroup.BUILDING);
+                    visibleGroups.add(ToolGroup.GATHERING);
+                    visibleGroups.add(ToolGroup.COMBAT);
+                    memory.add(Message.internalUser(ToshaActionClaimGuard.RETRY_INSTRUCTION));
+                    requestStep(gen);
+                    return;
+                }
+                spoken = ToshaActionClaimGuard.HONEST_FALLBACK_RU;
+                if (heldAssistant != null) {
+                    memory.amendText(heldAssistant, spoken);
+                }
+            }
             if (spoken != null) {
                 deliverTurnReply(spoken, raw, heldAssistant);
             }

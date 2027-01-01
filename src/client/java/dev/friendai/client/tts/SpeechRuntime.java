@@ -114,8 +114,7 @@ public final class SpeechRuntime {
     private static long timingLogged;
     private static boolean draining;
     private static int generation;
-    private static SpeechEngine cachedEngine;
-    private static String cachedKey;
+    private static final Map<String, SpeechEngine> cachedEngines = new HashMap<>();
     private static long lastToastAt;
     private static String lastToastKey;
     /** The session that already received the one-time system-voice hint; guarded by LOCK. */
@@ -301,18 +300,17 @@ public final class SpeechRuntime {
         }
     }
 
-    /** Called when the settings change: releases the engine so the next reply uses the new one. */
+    /** Called when the settings change: releases the engines so the next reply uses the new ones. */
     public static void invalidate() {
         stop();
-        SpeechEngine closing;
+        List<SpeechEngine> closing;
         synchronized (LOCK) {
-            closing = cachedEngine;
-            cachedEngine = null;
-            cachedKey = null;
+            closing = new ArrayList<>(cachedEngines.values());
+            cachedEngines.clear();
         }
-        if (closing != null) {
+        if (!closing.isEmpty()) {
             // Closing a local engine waits for a synthesis holding it, so it must not run on the render thread.
-            WORKER.execute(closing::close);
+            WORKER.execute(() -> closing.forEach(SpeechEngine::close));
         }
     }
 
@@ -1045,10 +1043,10 @@ public final class SpeechRuntime {
     private static SpeechEngine engine(ResolvedTts settings) {
         String key = VoiceConfig.ttsCacheKey(settings);
         synchronized (LOCK) {
-            if (cachedEngine != null && key.equals(cachedKey)) {
-                return cachedEngine;
+            SpeechEngine existing = cachedEngines.get(key);
+            if (existing != null) {
+                return existing;
             }
-            closeCachedLocked();
             SpeechEngine built;
             if (settings.systemVoice()) {
                 built = new OsVoiceEngine(
@@ -1070,8 +1068,7 @@ public final class SpeechRuntime {
             } else {
                 built = new CloudTtsEngine(settings, TTS);
             }
-            cachedEngine = built;
-            cachedKey = key;
+            cachedEngines.put(key, built);
             return built;
         }
     }
@@ -1110,11 +1107,10 @@ public final class SpeechRuntime {
     }
 
     private static void closeCachedLocked() {
-        if (cachedEngine != null) {
-            cachedEngine.close();
-            cachedEngine = null;
-            cachedKey = null;
+        for (SpeechEngine engine : cachedEngines.values()) {
+            engine.close();
         }
+        cachedEngines.clear();
     }
 
     private static void toastOnce(UserMessage message, int gen, ClientSessionId expectedSession) {
@@ -1192,6 +1188,28 @@ public final class SpeechRuntime {
         ResolvedTts fallback = base.systemVoice() ? VoiceConfig.resolveLocalTts(cfg, gameLanguage) : null;
         VoiceVariation.Variation variation = VoiceVariation.forSlot(voiceSlot);
         String voice = base.voice();
+        if (base.local() && !base.systemVoice() && companionId != null) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc != null && mc.level != null) {
+                Entity speakerEntity = mc.level.getEntity(companionId);
+                if (speakerEntity != null) {
+                    String lowerName =
+                            speakerEntity.getName().getString().strip().toLowerCase(java.util.Locale.ROOT);
+                    String preferredVoice = null;
+                    if (lowerName.startsWith("сон") || lowerName.startsWith("ир")) {
+                        preferredVoice = "ru_RU-irina-medium";
+                    } else if (lowerName.startsWith("тош")) {
+                        preferredVoice = "ru_RU-dmitri-medium";
+                    }
+                    if (preferredVoice != null) {
+                        var candidate = VoiceModels.byId(preferredVoice);
+                        if (candidate.isPresent() && MODELS.isInstalled(candidate.get())) {
+                            voice = preferredVoice;
+                        }
+                    }
+                }
+            }
+        }
         if (!base.local()) {
             VoicePreset preset = TtsPresets.require(base.providerId());
             List<String> compatible = VoiceVariation.compatibleVoices(base.voice(), preset.voices(), base.language());

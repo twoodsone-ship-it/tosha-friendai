@@ -100,6 +100,34 @@
     "подним": [
       "GATHERING"
     ],
+    "построй": [
+      "BLUEPRINT",
+      "BUILDING"
+    ],
+    "запомни постройку": [
+      "BLUEPRINT"
+    ],
+    "чертёж": [
+      "BLUEPRINT"
+    ],
+    "чертеж": [
+      "BLUEPRINT"
+    ],
+    "свари зель": [
+      "COOKING"
+    ],
+    "зельевар": [
+      "COOKING"
+    ],
+    "наторгуй": [
+      "TRADING"
+    ],
+    "поторгуй": [
+      "TRADING"
+    ],
+    "обменяй у жител": [
+      "TRADING"
+    ],
     "постро": [
       "BLUEPRINT",
       "BUILDING"
@@ -107,6 +135,13 @@
     "строй": [
       "BLUEPRINT",
       "BUILDING"
+    ],
+    "посмотри": [
+      "MOVEMENT"
+    ],
+    "запомни": [
+      "PLACE",
+      "MEMORY"
     ],
     "скрафти": [
       "CRAFTING"
@@ -355,6 +390,48 @@
     "дом": [
       "PLACE",
       "BLUEPRINT"
+    ],
+    "домик": [
+      "PLACE",
+      "BLUEPRINT"
+    ],
+    "ёлочк": [
+      "GATHERING"
+    ],
+    "елочк": [
+      "GATHERING"
+    ],
+    "берёз": [
+      "GATHERING"
+    ],
+    "берез": [
+      "GATHERING"
+    ],
+    "кроват": [
+      "SURVIVAL",
+      "PLACE"
+    ],
+    "торт": [
+      "SURVIVAL"
+    ],
+    "тортик": [
+      "SURVIVAL"
+    ],
+    "кирк": [
+      "INVENTORY",
+      "CRAFTING"
+    ],
+    "паук": [
+      "COMBAT"
+    ],
+    "зомб": [
+      "COMBAT"
+    ],
+    "скелет": [
+      "COMBAT"
+    ],
+    "крипер": [
+      "COMBAT"
     ],
     "башн": [
       "BLUEPRINT"

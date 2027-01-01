@@ -97,8 +97,8 @@ public final class AgentGatewayFactory {
                 FriendaiMod.LOGGER.warn("The planner profile is unusable; the main profile plans instead");
             }
         }
-        // A cheaper profile for plain conversation: the chat gateway falls back to the main one when none is named or
-        // the named profile is unusable, so an installation that sets no chatProfile behaves exactly as before.
+        // A cheaper, snappy profile for plain conversation and concurrent voice sidetracks: it uses its own bounded
+        // HTTP timeout so fast chat replies never stall behind heavy command/planner traffic.
         chat = null;
         String chatProfileName = cfg.agent.chatProfile;
         if (chatProfileName != null
@@ -106,11 +106,19 @@ public final class AgentGatewayFactory {
                 && !chatProfileName.equals(cfg.activeProfile)
                 && cfg.profiles.containsKey(chatProfileName)) {
             try {
+                Duration chatTimeout = Duration.ofSeconds(Math.max(5, Math.min(cfg.brain.requestTimeoutSec, 20)));
+                HttpTransport chatTransport =
+                        new HttpTransport(httpClient, chatTimeout, 1, Duration.ofMillis(300), chatTimeout);
+                dev.friendai.agent.llm.StreamingHttpTransport chatStreaming =
+                        new dev.friendai.infrastructure.llm.HttpStreamingTransport(httpClient, chatTimeout);
                 chat = new LlmClient(
-                        ProviderRegistry.withBuiltins(transport),
+                        ProviderRegistry.withBuiltins(chatTransport),
                         cfg.toLlmProfile(chatProfileName, env),
-                        streaming,
-                        timeout);
+                        chatStreaming,
+                        chatTimeout);
+                if (usable && current != null) {
+                    chat = new FailoverChatGateway(chat, current);
+                }
             } catch (ConfigException e) {
                 FriendaiMod.LOGGER.warn("The chat profile is unusable; conversation uses the active profile");
             }
@@ -131,6 +139,11 @@ public final class AgentGatewayFactory {
         if (override != null) return override;
         if (purpose == dev.friendai.agent.turn.GatewayPort.Purpose.CHAT && chat != null) return chat;
         return current;
+    }
+
+    /** Dedicated fast-chat gateway for parallel non-blocking voice replies; falls back to the main gateway. */
+    LlmGateway chat(CompanionSession session) {
+        return forPurpose(session, dev.friendai.agent.turn.GatewayPort.Purpose.CHAT);
     }
 
     LlmGateway planner(CompanionSession session) {

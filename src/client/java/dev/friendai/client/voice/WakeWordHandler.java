@@ -55,6 +55,14 @@ public final class WakeWordHandler {
         /** Feeds one chunk of 16 kHz mono audio and reports a hit for the configured phrase. */
         boolean hit(float[] samples16k);
 
+        /**
+         * Returns a command spoken in the same breath right after the wake phrase (e.g. "Тоша поставь факел" ->
+         * "поставь факел"), if the detector extracted one on the last hit.
+         */
+        default Optional<String> takeInlineCommand() {
+            return Optional.empty();
+        }
+
         /** Why the detector cannot run, or null while it can (or is still loading). */
         default UserMessage problem() {
             return null;
@@ -352,7 +360,9 @@ public final class WakeWordHandler {
             reportOnce(status.problem() != null ? status.problem() : UserMessage.of("friendai.voice.error.no_model"));
             return false;
         }
-        String phrase = WakeModelCatalog.normalize(voice.wake.phrase);
+        String phrase = isCyrillic(voice.wake.phrase)
+                ? voice.wake.phrase.strip()
+                : WakeModelCatalog.normalize(voice.wake.phrase);
         Detector stale = null;
         Detector active;
         synchronized (this) {
@@ -471,7 +481,62 @@ public final class WakeWordHandler {
         if (valid <= 0) {
             return false;
         }
-        return active.hit(PcmConverter.toFloat(Arrays.copyOf(pcm, valid)));
+        boolean hit = active.hit(PcmConverter.toFloat(Arrays.copyOf(pcm, valid)));
+        if (hit) {
+            host.execute(WakeWordHandler::stopSpeechForBargeIn);
+            Optional<String> inline = active.takeInlineCommand();
+            if (inline.isPresent()) {
+                String command = inline.get();
+                host.execute(() -> {
+                    playWakeChime();
+                    submitInlineCommand(command);
+                });
+                // Consume inline command directly without opening a second blank recording window.
+                return false;
+            }
+            host.execute(WakeWordHandler::playWakeChime);
+        }
+        return hit;
+    }
+
+    /** Submits an inline command captured in the same breath as the Russian wake word ("Тоша поставь факел"). */
+    private void submitInlineCommand(String text) {
+        ClientSessionId sessionId;
+        synchronized (this) {
+            sessionId = listeningSession;
+        }
+        if (sessionId == null || text == null || text.isBlank()) {
+            return;
+        }
+        VoiceSubmission.Reservation reservation = onTranscript.reserve(sessionId, VoiceSubmission.Origin.WAKE_WORD);
+        if (reservation != null) {
+            reservation.settleResult(dev.friendai.features.speech.SpeechRecognition.textOnly(text));
+        }
+    }
+
+    private static boolean isCyrillic(String text) {
+        return text != null
+                && !text.isBlank()
+                && text.codePoints().anyMatch(cp -> Character.UnicodeScript.of(cp) == Character.UnicodeScript.CYRILLIC);
+    }
+
+    private static void playWakeChime() {
+        try {
+            net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+            if (mc != null && mc.player != null) {
+                mc.player.playSound(net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP, 0.25f, 1.45f);
+            }
+        } catch (RuntimeException | LinkageError ignored) {
+            // Headless unit tests have no client sound engine.
+        }
+    }
+
+    private static void stopSpeechForBargeIn() {
+        try {
+            dev.friendai.client.tts.SpeechRuntime.stop();
+        } catch (RuntimeException | LinkageError ignored) {
+            // Headless unit tests have no client speech engine.
+        }
     }
 
     /** A finished utterance: transcribe it and hand the text on, unless a newer capture has taken over. */

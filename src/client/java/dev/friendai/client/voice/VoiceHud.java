@@ -87,8 +87,14 @@ public final class VoiceHud {
                 state.partial() == null || state.partial().isBlank()
                         ? Component.translatable("friendai.voice.hud.recording_private")
                         : Component.translatable("friendai.voice.hud.recording_private.partial", state.partial());
-            case TRANSCRIBING -> Component.translatable("friendai.voice.hud.transcribing");
-            case SENT -> Component.translatable("friendai.voice.hud.sent");
+            case TRANSCRIBING ->
+                state.partial() == null || state.partial().isBlank()
+                        ? Component.translatable("friendai.voice.hud.transcribing")
+                        : Component.literal(state.partial());
+            case SENT ->
+                state.partial() == null || state.partial().isBlank()
+                        ? Component.translatable("friendai.voice.hud.sent")
+                        : Component.literal("«" + state.partial() + "»");
             case ERROR -> state.message() == null ? null : Components.of(state.message());
             default -> null;
         };

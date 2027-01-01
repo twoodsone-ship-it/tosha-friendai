@@ -53,7 +53,36 @@ public final class PlannerAdapter {
     /** The same consultation, abandoned when the turn that asked for it is stopped. */
     public CompletableFuture<PlanProposal> propose(
             CompanionSession session, PlannerInput input, BooleanSupplier cancelled) {
-        return plannerFor(session).propose(input, cancelled);
+        LlmGateway primary = gateways.planner(session);
+        LlmGateway fallback = gateways.main(session);
+        CompletableFuture<PlanProposal> first = plannerFor(session).propose(input, cancelled);
+        if (session.plannerOverride() != null || primary == fallback || fallback == null) {
+            return first;
+        }
+        return first.exceptionallyCompose(error -> {
+            if (cancelled.getAsBoolean()) {
+                return CompletableFuture.failedFuture(error);
+            }
+            dev.friendai.FriendaiMod.LOGGER.warn(
+                    "Planner profile {} failed; falling back to active profile {}",
+                    gateways.plannerProfileName(),
+                    gateways.activeModel());
+            ServerConfig cfg = config.get();
+            String mainProfile = String.valueOf(cfg.activeProfile);
+            String mainModel = String.valueOf(gateways.activeModel());
+            int attempts = Math.max(1, Math.min(2, cfg.agent.plannerRetries));
+            Planner fallbackPlanner = new LlmPlanner(
+                    () -> fallback,
+                    gateways.redactor(),
+                    Math.max(15, Math.min(cfg.agent.plannerTimeoutSec, 60)),
+                    Math.min(12, settings.get().tasks().queueMaxStepsPerAdd()),
+                    8192,
+                    49152,
+                    attempts,
+                    event -> scheduler.execute(() -> emitAttempt(session, mainProfile, mainModel, event)),
+                    signal -> scheduler.execute(() -> emitSignal(session, mainProfile, mainModel, signal)));
+            return fallbackPlanner.propose(input, cancelled);
+        });
     }
 
     public String model() {

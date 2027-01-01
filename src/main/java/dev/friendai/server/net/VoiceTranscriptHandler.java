@@ -40,7 +40,8 @@ public final class VoiceTranscriptHandler {
             server.execute(() -> handle(context, request));
             return;
         }
-        String clean = VoiceTranscript.normalize(request.text());
+        String clean =
+                dev.friendai.features.speech.ToshaPhoneticCorrector.correct(VoiceTranscript.normalize(request.text()));
         if (clean.isEmpty()) {
             // A blank line (or one made only of recognizer tokens) is never sent; there is nothing to acknowledge.
             return;
@@ -168,6 +169,11 @@ public final class VoiceTranscriptHandler {
             return;
         }
         if (cleanTurn
+                && dev.friendai.server.agent.chat.tosha.ToshaLocalRouter.tryHandle(
+                        runtime, player, owner, target.id(), heard, AudienceOrigin.of(true))) {
+            return;
+        }
+        if (cleanTurn
                 && LocalOrderExecutor.tryRun(
                         runtime,
                         player,
@@ -175,6 +181,11 @@ public final class VoiceTranscriptHandler {
                         heard,
                         target.id(),
                         dev.friendai.foundation.conversation.Audience.PRIVATE)) {
+            return;
+        }
+        if (cleanTurn
+                && dev.friendai.server.agent.chat.tosha.ToshaAsyncVoiceBridge.interceptBeforeBrain(
+                        runtime, player, owner, target.id(), heard, AudienceOrigin.of(true))) {
             return;
         }
         if (recognitionUnsure) {

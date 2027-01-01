@@ -74,6 +74,10 @@ public final class ChatRouter {
                         runtime, player, target, heard, BrainEvent.Source.CHAT, AudienceOrigin.of(false))) {
                     return;
                 }
+                if (dev.friendai.server.agent.chat.tosha.ToshaLocalRouter.tryHandle(
+                        runtime, player, target.owner(), target.id(), heard, AudienceOrigin.of(false))) {
+                    return;
+                }
                 if (LocalOrderExecutor.tryRun(
                         runtime,
                         player,
@@ -81,6 +85,10 @@ public final class ChatRouter {
                         heard,
                         target.id(),
                         dev.friendai.foundation.conversation.Audience.PUBLIC)) {
+                    return;
+                }
+                if (dev.friendai.server.agent.chat.tosha.ToshaAsyncVoiceBridge.interceptBeforeBrain(
+                        runtime, player, target.owner(), target.id(), heard, AudienceOrigin.of(false))) {
                     return;
                 }
                 CompanionRouting.deliver(

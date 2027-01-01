@@ -5,7 +5,6 @@ import dev.friendai.task.TaskContext;
 import dev.friendai.task.TaskStatus;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
 
 /** Runs one bounded farm pass per crop over the same area in a single job. */
 public final class FarmSequenceTask implements Task {
@@ -48,7 +47,9 @@ public final class FarmSequenceTask implements Task {
         current = null;
         if (index >= passes.size()) {
             summary = "farm passes finished: " + String.join("; ", done);
-            return failed && done.size() == passes.size() && passes.size() == 1 ? TaskStatus.FAILED : TaskStatus.SUCCESS;
+            return failed && done.size() == passes.size() && passes.size() == 1
+                    ? TaskStatus.FAILED
+                    : TaskStatus.SUCCESS;
         }
         return TaskStatus.RUNNING;
     }

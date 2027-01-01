@@ -1,0 +1,39 @@
+{
+  "version": 11,
+  "voice": {
+    "stt": {
+      "enabled": true,
+      "provider": "local",
+      "language": "ru",
+      "maxRecordSec": 20,
+      "local": {
+        "model": "gigaam-v3"
+      }
+    },
+    "tts": {
+      "enabled": true,
+      "provider": "local",
+      "language": "ru",
+      "maxChars": 300,
+      "speakGuests": false,
+      "spatial": false,
+      "volume": 1.0,
+      "local": {
+        "voice": "ru_RU-dmitri-medium",
+        "speed": 0.98
+      }
+    },
+    "wake": {
+      "enabled": true,
+      "phrase": "Тоша",
+      "preRollSec": 3
+    },
+    "streamReplies": true
+  },
+  "logging": {
+    "level": "normal"
+  },
+  "social": {
+    "moodMark": true
+  }
+}
