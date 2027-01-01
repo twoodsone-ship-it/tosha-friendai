@@ -161,7 +161,7 @@ jobs:
           echo "artifact=release-$VERSION-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
           printf '### Verified %s\n\n- SHA-256: %s\n' "$TAG" "$checksum" >> "$GITHUB_STEP_SUMMARY"
       - name: Upload verified release files
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.files.outputs.artifact }}
           path: release-assets/
@@ -169,7 +169,7 @@ jobs:
           retention-days: 30
       - name: Upload diagnostics on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-failure-${{ needs.preflight.outputs.version }}-${{ github.run_attempt }}
           path: |

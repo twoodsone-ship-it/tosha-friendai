@@ -139,7 +139,7 @@ jobs:
           PY
       - name: Upload test reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: unit-test-reports
           path: |
@@ -185,7 +185,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload GameTest logs
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: gametest-logs-${{ matrix.name }}
           path: |
@@ -234,7 +234,7 @@ jobs:
           timeout 12m xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' ./gradlew "${args[@]}" 2>&1 | tee client-gametest.log
       - name: Upload client test diagnostics
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: client-gametest-${{ matrix.mode }}
           path: |
@@ -261,7 +261,7 @@ jobs:
       - name: Assemble
         run: ./gradlew assemble verifyModArtifact --console=plain --stacktrace
       - name: Upload mod jar
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: friendai-jar
           overwrite: true
