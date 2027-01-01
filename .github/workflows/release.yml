@@ -44,7 +44,7 @@ jobs:
             echo "Expected a release tag of the form vMAJOR.MINOR.PATCH"
             exit 1
           fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.AUTO == 'true' && github.sha || format('refs/tags/{0}', env.REQUESTED_TAG) }}
           fetch-depth: 0
@@ -114,11 +114,11 @@ jobs:
     outputs:
       artifact: ${{ steps.files.outputs.artifact }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.preflight.outputs.sha }}
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: env.AUTO != 'true'
         with:
           ref: ${{ github.workflow_sha }}
@@ -199,7 +199,7 @@ jobs:
       VERSION: ${{ needs.preflight.outputs.version }}
       RELEASE_SHA: ${{ needs.preflight.outputs.sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.preflight.outputs.sha }}
       - uses: actions/download-artifact@v8
