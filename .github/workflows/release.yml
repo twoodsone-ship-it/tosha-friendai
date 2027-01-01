@@ -132,14 +132,14 @@ jobs:
           fi
           mkdir release-assets
           sh "$parser" "$VERSION" CHANGELOG.md > release-assets/release-notes.md
-      - uses: gradle/actions/wrapper-validation@v4
+      - uses: gradle/actions/wrapper-validation@v6
         if: env.AUTO != 'true'
       - uses: actions/setup-java@v6
         if: env.AUTO != 'true'
         with:
           distribution: temurin
           java-version: '25'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         if: env.AUTO != 'true'
       - name: Build and run the full gate
         if: env.AUTO != 'true'
